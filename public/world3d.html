@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mafia West-Vlammers — 3D World</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d13;color:#fff;font-family:Arial,sans-serif}
+#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;padding:16px;display:flex;flex-direction:column;justify-content:space-between;text-shadow:0 2px 8px #000}
+.brand{font-weight:900;letter-spacing:2px;font-size:clamp(15px,3vw,24px)}.brand span{color:#e7b84b}
+#hint{align-self:center;background:#07111dcc;border:1px solid #ffffff30;border-radius:12px;padding:10px 14px;font-size:13px;text-align:center;max-width:90vw}
+#status{display:flex;gap:8px;flex-wrap:wrap}.chip{background:#07111dcc;border:1px solid #ffffff28;border-radius:9px;padding:8px 11px;font-size:12px}
+#crosshair{position:fixed;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff;transform:translate(-50%,-50%);pointer-events:none}
+#mobile{position:fixed;bottom:22px;left:18px;display:none;gap:8px;pointer-events:auto}
+#mobile button{width:54px;height:54px;border:1px solid #ffffff55;border-radius:14px;background:#07111dcc;color:white;font-size:20px;touch-action:none}
+@media(max-width:800px){#mobile{display:grid;grid-template-columns:repeat(3,54px)}#hint{font-size:11px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="game"></div><div id="crosshair"></div>
+<div id="hud">
+ <div><div class="brand">MAFIA <span>WEST-VLAMMERS</span></div><div class="chip" style="display:inline-block;margin-top:8px">3D WORLD • PROTOTYPE 01</div></div>
+ <div id="hint">Klik in de wereld om rond te kijken · WASD om te bewegen · Shift om te lopen</div>
+ <div id="status"><div class="chip">📍 West-Vlaamse stad</div><div class="chip">🧍 Vrije verkenning</div><div class="chip" id="coords">X: 0 · Z: 0</div></div>
+</div>
+<div id="mobile">
+ <button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyD">▶</button><button data-key="ShiftLeft">⚡</button><button data-key="KeyS">▼</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+const root=document.querySelector('#game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x899aa5);scene.fog=new THREE.Fog(0x899aa5,65,260);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,600);camera.position.set(0,2.1,14);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdcecff,0x39402f,2));
+const sun=new THREE.DirectionalLight(0xffe0b0,3.2);sun.position.set(-55,90,35);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-100;sun.shadow.camera.right=100;sun.shadow.camera.top=100;sun.shadow.camera.bottom=-100;scene.add(sun);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshStandardMaterial({color:0x536052,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
+function box(w,h,d,x,y,z,color,rough=0.9){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,roughness:rough}));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
+function road(w,d,x,z){const r=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshStandardMaterial({color:0x252a2d,roughness:1}));r.rotation.x=-Math.PI/2;r.position.set(x,.005,z);r.receiveShadow=true;scene.add(r);for(let p=-d/2+5;p<d/2;p+=12){const line=new THREE.Mesh(new THREE.PlaneGeometry(.18,5),new THREE.MeshBasicMaterial({color:0xc9b879}));line.rotation.x=-Math.PI/2;line.position.set(x,.018,z+p);scene.add(line)}}
+road(22,300,0,0);road(300,18,0,0);
+const palette=[0x777d7e,0x8c8275,0x59666c,0x9b9589,0x686f75,0x80776d];
+for(let ix=-5;ix<=5;ix++)for(let iz=-5;iz<=5;iz++){
+ if(Math.abs(ix)<2||Math.abs(iz)<2)continue;
+ const x=ix*25+(Math.random()-.5)*5,z=iz*25+(Math.random()-.5)*5;
+ const w=10+Math.random()*7,d=10+Math.random()*7,h=9+Math.random()*28;
+ box(w,h,d,x,h/2,z,palette[Math.floor(Math.random()*palette.length)]);
+ const roof=box(w+.15,.35,d+.15,x,h+.15,z,0x41494d);
+ // lit window bands on street-facing facades
+ for(let yy=3;yy<h-1;yy+=3.2)for(let xx=-w/2+1.5;xx<w/2-1;xx+=2.6){
+  const win=new THREE.Mesh(new THREE.BoxGeometry(1.05,1.25,.08),new THREE.MeshStandardMaterial({color:Math.random()>.3?0x9bb3b7:0xd9b36b,emissive:0x27343a,roughness:.35}));
+  win.position.set(x+xx,yy,z-d/2-.05);scene.add(win);
+ }
+}
+for(let i=0;i<34;i++){const x=(Math.random()-.5)*260,z=(Math.random()-.5)*260;if(Math.abs(x)<17||Math.abs(z)<17)continue;const trunk=box(.6,3,.6,x,1.5,z,0x4b3828);const crown=new THREE.Mesh(new THREE.SphereGeometry(2.4,8,7),new THREE.MeshStandardMaterial({color:0x304b37,roughness:1}));crown.position.set(x,4,z);crown.castShadow=true;scene.add(crown)}
+// Street lamps
+for(let i=-8;i<=8;i++){for(const side of [-1,1]){const x=side*13,z=i*16;box(.18,5,.18,x,2.5,z,0x343a3d);box(.9,.12,.18,x+side*.35,4.9,z,0x343a3d);const bulb=new THREE.Mesh(new THREE.SphereGeometry(.18,8,8),new THREE.MeshBasicMaterial({color:0xffd99b}));bulb.position.set(x+side*.7,4.8,z);scene.add(bulb)}}
+const player=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.85,4,8),new THREE.MeshStandardMaterial({color:0x202c38,roughness:.8}));body.position.y=1.05;body.castShadow=true;player.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.27,12,10),new THREE.MeshStandardMaterial({color:0xb88969}));head.position.y=1.78;head.castShadow=true;player.add(head);scene.add(player);player.position.set(0,0,10);
+let yaw=0,pitch=0,locked=false;const keys={};const hint=document.querySelector('#hint');
+renderer.domElement.addEventListener('click',()=>{if(innerWidth>800)renderer.domElement.requestPointerLock?.()});
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;hint.textContent=locked?'WASD bewegen · Muis om rond te kijken · ESC om muis vrij te geven':'Klik in de wereld om rond te kijken · WASD om te bewegen · Shift om te lopen'});
+document.addEventListener('mousemove',e=>{if(!locked)return;yaw-=e.movementX*.0022;pitch=Math.max(-.55,Math.min(.55,pitch-e.movementY*.0018))});
+document.addEventListener('keydown',e=>keys[e.code]=true);document.addEventListener('keyup',e=>keys[e.code]=false);
+document.querySelectorAll('#mobile button').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+const clock=new THREE.Clock();
+function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.04);const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const speed=keys.ShiftLeft||keys.ShiftRight?10:5.2;if(keys.KeyW||keys.ArrowUp)player.position.addScaledVector(forward,speed*dt);if(keys.KeyS||keys.ArrowDown)player.position.addScaledVector(forward,-speed*dt);if(keys.KeyA||keys.ArrowLeft)player.position.addScaledVector(right,-speed*dt);if(keys.KeyD||keys.ArrowRight)player.position.addScaledVector(right,speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-140,140);player.position.z=THREE.MathUtils.clamp(player.position.z,-140,140);player.rotation.y=yaw;
+ const target=player.position.clone().add(new THREE.Vector3(0,1.55,0));const offset=new THREE.Vector3(Math.sin(yaw)*7,3.2+pitch*4,Math.cos(yaw)*7);camera.position.lerp(target.clone().add(offset),1-Math.pow(.001,dt));camera.lookAt(target);document.querySelector('#coords').textContent='X: '+player.position.x.toFixed(0)+' · Z: '+player.position.z.toFixed(0);renderer.render(scene,camera)}
+tick();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
