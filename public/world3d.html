@@ -12,21 +12,28 @@
 #hint{align-self:center;background:#07111dcc;border:1px solid #ffffff30;border-radius:12px;padding:10px 14px;font-size:13px;text-align:center;max-width:90vw}
 #status{display:flex;gap:8px;flex-wrap:wrap}.chip{background:#07111dcc;border:1px solid #ffffff28;border-radius:9px;padding:8px 11px;font-size:12px}
 #crosshair{position:fixed;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff;transform:translate(-50%,-50%);pointer-events:none}
-#mobile{position:fixed;bottom:22px;left:18px;display:none;gap:8px;pointer-events:auto}
-#mobile button{width:54px;height:54px;border:1px solid #ffffff55;border-radius:14px;background:#07111dcc;color:white;font-size:20px;touch-action:none}
-@media(max-width:800px){#mobile{display:grid;grid-template-columns:repeat(3,54px)}#hint{font-size:11px}}
+#mobile-controls{display:none;position:fixed;inset:0;z-index:5;pointer-events:none;touch-action:none}
+#look-zone{position:absolute;right:0;top:15%;bottom:18%;width:56%;pointer-events:auto;touch-action:none}
+#joy-base{position:absolute;left:25px;bottom:28px;width:142px;height:142px;border-radius:50%;background:#07111d88;border:2px solid #ffffff66;box-shadow:0 4px 18px #0008;pointer-events:auto;touch-action:none}
+#joy-stick{position:absolute;left:42px;top:42px;width:54px;height:54px;border-radius:50%;background:#e7b84bdd;border:2px solid #fff;box-shadow:0 3px 12px #0009;pointer-events:none}
+#mobile-actions{position:absolute;right:20px;bottom:28px;display:flex;flex-direction:column;gap:12px;align-items:center;pointer-events:auto}
+#mobile-actions button{width:62px;height:62px;border:1px solid #ffffff88;border-radius:50%;background:#07111ddd;color:white;font-size:20px;font-weight:bold;touch-action:none;box-shadow:0 3px 12px #0009}
+#mobile-actions button#action-e{background:#a87922e8;border-color:#ffe0a0}
+@media(max-width:800px){#mobile-controls{display:block}#hint{font-size:11px;max-width:62vw;margin-left:auto;margin-right:auto;margin-bottom:155px}#status{max-width:65%;font-size:10px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js"}}</script>
 </head>
 <body>
 <div id="game"></div><div id="crosshair"></div>
 <div id="hud">
- <div><div class="brand">MAFIA <span>WEST-VLAMMERS</span></div><div class="chip" style="display:inline-block;margin-top:8px">3D WORLD • PROTOTYPE 03</div></div>
- <div id="hint">WASD bewegen · E bij auto = instappen · E bij HQ = binnengaan</div>
+ <div><div class="brand">MAFIA <span>WEST-VLAMMERS</span></div><div class="chip" style="display:inline-block;margin-top:8px">3D WORLD • PROTOTYPE 04</div></div>
+ <div id="hint">Links joystick = bewegen · rechts vegen = kijken · E = actie</div>
  <div id="status"><div class="chip">📍 West-Vlaamse stad</div><div class="chip">🧍 Vrije verkenning</div><div class="chip" id="coords">X: 0 · Z: 0</div></div>
 </div>
-<div id="mobile">
- <button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyD">▶</button><button data-key="ShiftLeft">⚡</button><button data-key="KeyS">▼</button><button data-key="KeyE">E</button>
+<div id="mobile-controls">
+ <div id="look-zone" aria-label="Veeg hier om rond te kijken"></div>
+ <div id="joy-base"><div id="joy-stick"></div></div>
+ <div id="mobile-actions"><button id="sprint-btn">⚡</button><button id="action-e">E</button></div>
 </div>
 <script type="module">
 import * as THREE from 'three';
@@ -107,10 +114,25 @@ renderer.domElement.addEventListener('click',()=>{if(innerWidth>800)renderer.dom
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;hint.textContent=locked?'WASD bewegen · Muis om rond te kijken · ESC om muis vrij te geven':'Klik in de wereld om rond te kijken · WASD om te bewegen · Shift om te lopen'});
 document.addEventListener('mousemove',e=>{if(!locked)return;yaw-=e.movementX*.0022;pitch=Math.max(-.55,Math.min(.55,pitch-e.movementY*.0018))});
 document.addEventListener('keydown',e=>keys[e.code]=true);document.addEventListener('keyup',e=>keys[e.code]=false);
-document.querySelectorAll('#mobile button').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+// Mobile twin-stick controls: left thumb moves, right thumb rotates camera
+let joyX=0,joyY=0,joyPointer=null,lookPointer=null,lastLookX=0,lastLookY=0;
+const joyBase=document.querySelector('#joy-base'),joyStick=document.querySelector('#joy-stick'),lookZone=document.querySelector('#look-zone');
+function setJoystick(e){const r=joyBase.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=(e.clientX-cx)/55,dy=(cy-e.clientY)/55;const len=Math.hypot(dx,dy);if(len>1){dx/=len;dy/=len}joyX=dx;joyY=dy;joyStick.style.transform='translate('+dx*42+'px,'+(-dy*42)+'px)'}
+function resetJoystick(){joyX=0;joyY=0;joyPointer=null;joyStick.style.transform='translate(0,0)'}
+joyBase.addEventListener('pointerdown',e=>{e.preventDefault();joyPointer=e.pointerId;joyBase.setPointerCapture(e.pointerId);setJoystick(e)});
+joyBase.addEventListener('pointermove',e=>{if(e.pointerId===joyPointer){e.preventDefault();setJoystick(e)}});
+['pointerup','pointercancel','lostpointercapture'].forEach(ev=>joyBase.addEventListener(ev,e=>{if(e.pointerId===joyPointer)resetJoystick()}));
+lookZone.addEventListener('pointerdown',e=>{e.preventDefault();lookPointer=e.pointerId;lastLookX=e.clientX;lastLookY=e.clientY;lookZone.setPointerCapture(e.pointerId)});
+lookZone.addEventListener('pointermove',e=>{if(e.pointerId!==lookPointer)return;e.preventDefault();yaw-=(e.clientX-lastLookX)*.006;pitch=Math.max(-.55,Math.min(.55,pitch-(e.clientY-lastLookY)*.004));lastLookX=e.clientX;lastLookY=e.clientY});
+['pointerup','pointercancel','lostpointercapture'].forEach(ev=>lookZone.addEventListener(ev,e=>{if(e.pointerId===lookPointer)lookPointer=null}));
+const sprintBtn=document.querySelector('#sprint-btn'),actionBtn=document.querySelector('#action-e');
+sprintBtn.addEventListener('pointerdown',e=>{e.preventDefault();keys.ShiftLeft=true;sprintBtn.setPointerCapture(e.pointerId)});
+['pointerup','pointercancel','lostpointercapture'].forEach(ev=>sprintBtn.addEventListener(ev,()=>keys.ShiftLeft=false));
+actionBtn.addEventListener('pointerdown',e=>{e.preventDefault();keys.KeyE=true;actionBtn.setPointerCapture(e.pointerId)});
+['pointerup','pointercancel','lostpointercapture'].forEach(ev=>actionBtn.addEventListener(ev,()=>keys.KeyE=false));
 const clock=new THREE.Clock();let eWasDown=false;
 function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.04);if(keys.KeyE&&!eWasDown){if(driving){driving=false;player.position.copy(car.position).add(new THREE.Vector3(2.2,0,0));hint.textContent='Je bent uitgestapt · druk E naast de auto om in te stappen'}else if(insideHQ&&player.position.distanceTo(hqExitPoint)<5){insideHQ=false;player.position.copy(hqOutsideDoor);yaw=0;hint.textContent='Je bent buiten bij de Mafia HQ'}else if(!insideHQ&&player.position.distanceTo(hqOutsideDoor)<6){insideHQ=true;player.position.set(220,0,220);yaw=Math.PI;hint.textContent='Welkom in de Mafia HQ · druk E bij de uitgang om naar buiten te gaan'}else if(!insideHQ&&player.position.distanceTo(car.position)<3.5){driving=true;player.position.copy(car.position);carSpeed=0;hint.textContent='Je rijdt nu · WASD sturen en rijden · E om uit te stappen'}}eWasDown=!!keys.KeyE;
-const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));if(driving){if(keys.KeyW||keys.ArrowUp)carSpeed=Math.min(18,carSpeed+18*dt);else if(keys.KeyS||keys.ArrowDown)carSpeed=Math.max(-7,carSpeed-20*dt);else carSpeed*=Math.pow(.12,dt);if(Math.abs(carSpeed)>.2){if(keys.KeyA||keys.ArrowLeft)car.rotation.y+=1.35*dt*Math.sign(carSpeed);if(keys.KeyD||keys.ArrowRight)car.rotation.y-=1.35*dt*Math.sign(carSpeed)}const dir=new THREE.Vector3(-Math.sin(car.rotation.y),0,-Math.cos(car.rotation.y));car.position.addScaledVector(dir,carSpeed*dt);car.position.x=THREE.MathUtils.clamp(car.position.x,-140,140);car.position.z=THREE.MathUtils.clamp(car.position.z,-140,140);wheels.forEach(w=>w.rotation.x+=carSpeed*dt*1.8);player.position.copy(car.position)}else{const speed=keys.ShiftLeft||keys.ShiftRight?10:5.2;if(keys.KeyW||keys.ArrowUp)player.position.addScaledVector(forward,speed*dt);if(keys.KeyS||keys.ArrowDown)player.position.addScaledVector(forward,-speed*dt);if(keys.KeyA||keys.ArrowLeft)player.position.addScaledVector(right,-speed*dt);if(keys.KeyD||keys.ArrowRight)player.position.addScaledVector(right,speed*dt);if(insideHQ){player.position.x=THREE.MathUtils.clamp(player.position.x,212,228);player.position.z=THREE.MathUtils.clamp(player.position.z,213,227)}else{player.position.x=THREE.MathUtils.clamp(player.position.x,-140,140);player.position.z=THREE.MathUtils.clamp(player.position.z,-140,140)}player.rotation.y=yaw}
+const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));if(driving){const throttle=joyY+(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);const steer=joyX+(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);if(throttle>.08)carSpeed=Math.min(18,carSpeed+18*dt*throttle);else if(throttle<-.08)carSpeed=Math.max(-7,carSpeed+20*dt*throttle);else carSpeed*=Math.pow(.12,dt);if(Math.abs(carSpeed)>.2)car.rotation.y-=steer*1.35*dt*Math.sign(carSpeed);const dir=new THREE.Vector3(-Math.sin(car.rotation.y),0,-Math.cos(car.rotation.y));car.position.addScaledVector(dir,carSpeed*dt);car.position.x=THREE.MathUtils.clamp(car.position.x,-140,140);car.position.z=THREE.MathUtils.clamp(car.position.z,-140,140);wheels.forEach(w=>w.rotation.x+=carSpeed*dt*1.8);player.position.copy(car.position)}else{const speed=keys.ShiftLeft||keys.ShiftRight?10:5.2;let moveForward=joyY+(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);let moveSide=joyX+(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);const moveLength=Math.hypot(moveForward,moveSide);if(moveLength>1){moveForward/=moveLength;moveSide/=moveLength}player.position.addScaledVector(forward,moveForward*speed*dt);player.position.addScaledVector(right,moveSide*speed*dt);if(insideHQ){player.position.x=THREE.MathUtils.clamp(player.position.x,212,228);player.position.z=THREE.MathUtils.clamp(player.position.z,213,227)}else{player.position.x=THREE.MathUtils.clamp(player.position.x,-140,140);player.position.z=THREE.MathUtils.clamp(player.position.z,-140,140)}player.rotation.y=yaw}
  const target=(driving?car.position:player.position).clone().add(new THREE.Vector3(0,1.55,0));const viewYaw=driving?car.rotation.y:yaw;const cameraDistance=insideHQ?3.2:9;const offset=new THREE.Vector3(Math.sin(viewYaw)*cameraDistance,insideHQ?2.3+pitch*2:4+pitch*4,Math.cos(viewYaw)*cameraDistance);camera.position.lerp(target.clone().add(offset),1-Math.pow(.001,dt));camera.lookAt(target);document.querySelector('#coords').textContent=(insideHQ?'HQ · ':'')+'X: '+player.position.x.toFixed(0)+' · Z: '+player.position.z.toFixed(0);renderer.render(scene,camera)}
 tick();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script>
