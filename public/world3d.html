@@ -79,6 +79,26 @@ for(const z of [-82,-34,38,86])for(const side of [-1,1]){
  for(const bx of [-.68,.68]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.12,.62,.42),metal);leg.position.set(bx,.31,0);bench.add(leg)}
  bench.position.set(side*14.5,0,z);scene.add(bench);
 }
+// Traffic lights and Belgian-style street signs at the main junction
+function trafficLight(x,z,rot=0){
+ const g=new THREE.Group();const poleMat=new THREE.MeshStandardMaterial({color:0x303638,metalness:.5,roughness:.55});
+ const pole=new THREE.Mesh(new THREE.CylinderGeometry(.09,.12,4.2,10),poleMat);pole.position.y=2.1;g.add(pole);
+ const head=new THREE.Mesh(new THREE.BoxGeometry(.48,1.35,.42),new THREE.MeshStandardMaterial({color:0x171c1e,roughness:.6}));head.position.set(0,4.15,0);g.add(head);
+ for(let i=0;i<3;i++){const lamp=new THREE.Mesh(new THREE.CircleGeometry(.135,16),new THREE.MeshBasicMaterial({color:[0x3c1715,0x443816,0x153b22][i]}));lamp.position.set(0,4.55-i*.4,.216);g.add(lamp)}
+ const redGlow=new THREE.PointLight(0xff2424,.25,3);redGlow.position.set(0,4.55,.35);g.add(redGlow);
+ g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);
+}
+trafficLight(-12.2,11.4,0);trafficLight(12.2,-11.4,Math.PI);
+trafficLight(-12.2,-11.4,0);trafficLight(12.2,11.4,Math.PI);
+for(let i=-5;i<=5;i++){const stripe=new THREE.Mesh(new THREE.PlaneGeometry(5.5,1.05),new THREE.MeshBasicMaterial({color:0xe4e1d7}));stripe.rotation.x=-Math.PI/2;stripe.position.set(13.4,.04,i*1.65);scene.add(stripe)}
+function streetSign(textLabel,x,z,rotation=0){
+ const g=new THREE.Group();const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.07,2.7,8),new THREE.MeshStandardMaterial({color:0x454b4d,metalness:.35}));pole.position.y=1.35;g.add(pole);
+ const board=new THREE.Mesh(new THREE.BoxGeometry(1.7,.42,.09),new THREE.MeshStandardMaterial({color:0x174d3c,roughness:.7}));board.position.y=2.45;g.add(board);
+ const cv=document.createElement('canvas');cv.width=512;cv.height=128;const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.font='bold 54px Arial';ctx.textAlign='center';ctx.fillText(textLabel,256,84);
+ const label=new THREE.Mesh(new THREE.PlaneGeometry(1.55,.34),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true}));label.position.set(0,2.45,.052);g.add(label);
+ g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);
+}
+streetSign('MARKT',-15,16,Math.PI/2);streetSign('CENTRUM',15,-16,-Math.PI/2);
 // Parked cars with headlights, windows, bumpers and wheels
 function parkedCar(x,z,color,rot=0){
  const g=new THREE.Group();const bodyMat=new THREE.MeshStandardMaterial({color,metalness:.42,roughness:.34});
