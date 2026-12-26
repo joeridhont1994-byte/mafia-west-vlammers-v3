@@ -146,6 +146,43 @@ for(let ix=-5;ix<=5;ix++)for(let iz=-5;iz<=5;iz++){
 for(let i=0;i<34;i++){const x=(Math.random()-.5)*260,z=(Math.random()-.5)*260;if(Math.abs(x)<17||Math.abs(z)<17)continue;const trunk=box(.6,3,.6,x,1.5,z,0x4b3828);const crown=new THREE.Mesh(new THREE.SphereGeometry(2.4,8,7),new THREE.MeshStandardMaterial({color:0x304b37,roughness:1}));crown.position.set(x,4,z);crown.castShadow=true;scene.add(crown)}
 // Street lamps
 for(let i=-8;i<=8;i++){for(const side of [-1,1]){const x=side*13,z=i*16;box(.18,5,.18,x,2.5,z,0x343a3d);box(.9,.12,.18,x+side*.35,4.9,z,0x343a3d);const bulb=new THREE.Mesh(new THREE.SphereGeometry(.18,8,8),new THREE.MeshBasicMaterial({color:0xffd99b}));bulb.position.set(x+side*.7,4.8,z);scene.add(bulb)}}
+// Walkable-looking city centre: detailed ground-floor shops and a police station
+function cityShop(label,x,z,wallColor,signColor=0x203c48){
+ const g=new THREE.Group();
+ const wallMat=new THREE.MeshStandardMaterial({color:wallColor,roughness:.86});
+ const trimMat=new THREE.MeshStandardMaterial({color:0xddd4c2,roughness:.8});
+ const glassMat=new THREE.MeshStandardMaterial({color:0x45616b,metalness:.18,roughness:.22});
+ const darkMat=new THREE.MeshStandardMaterial({color:0x20282c,roughness:.7});
+ const shell=new THREE.Mesh(new THREE.BoxGeometry(15,7,12),wallMat);shell.position.y=3.5;shell.castShadow=true;shell.receiveShadow=true;g.add(shell);
+ const roof=new THREE.Mesh(new THREE.BoxGeometry(15.4,.35,12.4),darkMat);roof.position.y=7.1;g.add(roof);
+ // Broad shop window, divided into panes
+ const windowFrame=new THREE.Mesh(new THREE.BoxGeometry(10.2,2.7,.22),trimMat);windowFrame.position.set(-1.5,2.35,-6.12);g.add(windowFrame);
+ const glass=new THREE.Mesh(new THREE.BoxGeometry(9.7,2.25,.1),glassMat);glass.position.set(-1.5,2.4,-6.26);g.add(glass);
+ for(let xx=-5.4;xx<=2.5;xx+=2.6){const mullion=new THREE.Mesh(new THREE.BoxGeometry(.09,2.35,.14),darkMat);mullion.position.set(xx,2.4,-6.34);g.add(mullion)}
+ const door=new THREE.Mesh(new THREE.BoxGeometry(1.7,3.2,.18),darkMat);door.position.set(5.2,1.7,-6.2);g.add(door);
+ const doorGlass=new THREE.Mesh(new THREE.BoxGeometry(1.25,2.25,.06),glassMat);doorGlass.position.set(5.2,1.9,-6.31);g.add(doorGlass);
+ const awning=new THREE.Mesh(new THREE.BoxGeometry(11,.32,1.4),new THREE.MeshStandardMaterial({color:signColor,roughness:.65}));awning.position.set(-1.2,4.05,-6.7);g.add(awning);
+ const sign=new THREE.Mesh(new THREE.BoxGeometry(11.5,1.05,.25),new THREE.MeshStandardMaterial({color:0x12191d,emissive:0x111111}));sign.position.set(-1.2,5.25,-6.15);g.add(sign);
+ const cv=document.createElement('canvas');cv.width=900;cv.height=160;const ctx=cv.getContext('2d');ctx.fillStyle='#f5dfad';ctx.font='bold 78px Arial';ctx.textAlign='center';ctx.fillText(label.toUpperCase(),450,112);
+ const letters=new THREE.Mesh(new THREE.PlaneGeometry(10.9,.85),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true}));letters.position.set(-1.2,5.25,-6.31);g.add(letters);
+ const step=new THREE.Mesh(new THREE.BoxGeometry(3,.22,.8),trimMat);step.position.set(5.2,.12,-6.55);g.add(step);
+ g.position.set(x,0,z);scene.add(g);return g;
+}
+cityShop('SUPERMARKT',-35,-28,0x9b8a70,0x345d45);
+cityShop('CAFÉ',35,-28,0x7d7770,0x7b3b32);
+cityShop('NIGHT SHOP',-35,28,0x646e77,0x343f72);
+cityShop('KLEDING',35,28,0x8c7770,0x6a3546);
+cityShop('BAKKERIJ',-80,-28,0x9b927c,0x8a5a32);
+cityShop('CAR DEALER',80,-28,0x65727a,0x34556c);
+// Police station with a marked entrance and blue roof sign
+const policeStation=new THREE.Group();
+const policeWall=new THREE.Mesh(new THREE.BoxGeometry(23,9,17),new THREE.MeshStandardMaterial({color:0x9b9b91,roughness:.9}));policeWall.position.y=4.5;policeWall.castShadow=true;policeStation.add(policeWall);
+const policeRoof=new THREE.Mesh(new THREE.BoxGeometry(23.5,.5,17.5),new THREE.MeshStandardMaterial({color:0x303b48}));policeRoof.position.y=9.25;policeStation.add(policeRoof);
+const policeDoor=new THREE.Mesh(new THREE.BoxGeometry(3,4,.2),new THREE.MeshStandardMaterial({color:0x273b4d,metalness:.2}));policeDoor.position.set(0,2,-8.65);policeStation.add(policeDoor);
+const policeSign=new THREE.Mesh(new THREE.BoxGeometry(12,1.4,.3),new THREE.MeshStandardMaterial({color:0x16385a,emissive:0x10243b}));policeSign.position.set(0,7.2,-8.7);policeStation.add(policeSign);
+const pc=document.createElement('canvas');pc.width=900;pc.height=150;const px=pc.getContext('2d');px.fillStyle='#fff';px.font='bold 88px Arial';px.textAlign='center';px.fillText('POLITIE',450,108);
+const policeText=new THREE.Mesh(new THREE.PlaneGeometry(11.5,1.15),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(pc),transparent:true}));policeText.position.set(0,7.2,-8.88);policeStation.add(policeText);
+policeStation.position.set(-82,0,8);scene.add(policeStation);
 // Landmark: Mafia West-Vlammers HQ
 const hq= new THREE.Group();
 function hqBox(w,h,d,x,y,z,color){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,roughness:.82}));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;hq.add(m);return m}
