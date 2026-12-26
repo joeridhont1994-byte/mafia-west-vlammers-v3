@@ -20,6 +20,7 @@
 #mobile-actions{position:absolute;right:20px;bottom:28px;display:flex;flex-direction:column;gap:12px;align-items:center;pointer-events:auto}
 #mobile-actions button{width:62px;height:62px;border:1px solid #ffffff88;border-radius:50%;background:#07111ddd;color:white;font-size:20px;font-weight:bold;touch-action:none;box-shadow:0 3px 12px #0009}
 #mobile-actions button#action-e{background:#a87922e8;border-color:#ffe0a0}
+body.touch-device #mobile-controls{display:block}body.touch-device #move-pad{display:grid}body.touch-device #joy-base{display:none}body.touch-device #mobile-actions{display:flex}body.touch-device #hint{position:absolute;top:31%;left:50%;transform:translateX(-50%);font-size:10px;line-height:1.35;width:68vw;max-width:68vw;padding:8px 10px}body.touch-device #move-pad{width:150px;height:150px;left:14px;bottom:16px}body.touch-device #move-pad button{font-size:24px}body.touch-device #mobile-actions{right:16px;bottom:24px}body.touch-device #mobile-actions button{width:58px;height:58px}
 @media(max-width:800px){#hud{padding:12px;padding-top:max(12px,env(safe-area-inset-top))}.brand{font-size:15px;letter-spacing:1px;max-width:58vw;white-space:nowrap;overflow:hidden}.chip{font-size:10px;padding:7px 9px}#hud>div:first-child{max-width:62vw}#mission-hud{display:block;max-width:58vw;line-height:1.35;margin-top:7px}#stats-hud{display:inline-block;max-width:58vw}#minimap{width:104px;height:104px;right:10px;top:max(12px,env(safe-area-inset-top));border-width:2px}#hint{position:absolute;top:31%;left:50%;transform:translateX(-50%);font-size:10px;line-height:1.35;width:68vw;max-width:68vw;padding:8px 10px}#status{position:absolute;left:16px;bottom:190px;max-width:42vw}#status .chip:not(#coords){display:none}#coords{font-size:10px}#joy-base{display:none}#move-pad{width:150px;height:150px;left:14px;bottom:16px}#move-pad button{font-size:24px}#mobile-actions{right:16px;bottom:24px}#mobile-actions button{width:58px;height:58px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js"}}</script>
@@ -38,6 +39,7 @@
 </div>
 <script type="module">
 import * as THREE from 'three';
+if(('ontouchstart' in window)||navigator.maxTouchPoints>0)document.body.classList.add('touch-device');
 const root=document.querySelector('#game');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x899aa5);scene.fog=new THREE.Fog(0x899aa5,65,260);
 const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,600);camera.position.set(0,2.1,14);
@@ -243,12 +245,13 @@ lookZone.addEventListener('pointerdown',e=>{e.preventDefault();lookPointer=e.poi
 lookZone.addEventListener('pointermove',e=>{if(e.pointerId!==lookPointer)return;e.preventDefault();yaw-=(e.clientX-lastLookX)*.006;pitch=Math.max(-.55,Math.min(.55,pitch-(e.clientY-lastLookY)*.004));lastLookX=e.clientX;lastLookY=e.clientY});
 ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>lookZone.addEventListener(ev,e=>{if(e.pointerId===lookPointer)lookPointer=null}));
 // Reliable hold-to-move buttons for touchscreens (works even if joystick gestures fail)
-const movePad=document.querySelector('#move-pad');
+const movePad=document.querySelector('#move-pad');let activeMoveButtons=0;
 movePad.querySelectorAll('button').forEach(btn=>{
- const start=e=>{e.preventDefault();joyX=Number(btn.dataset.x);joyY=Number(btn.dataset.y);btn.setPointerCapture?.(e.pointerId)};
- const stop=e=>{if(e)e.preventDefault();joyX=0;joyY=0};
+ const start=e=>{e.preventDefault();activeMoveButtons++;joyX=Number(btn.dataset.x);joyY=Number(btn.dataset.y);try{btn.setPointerCapture(e.pointerId)}catch(_){}};
+ const stop=e=>{if(e)e.preventDefault();activeMoveButtons=Math.max(0,activeMoveButtons-1);if(activeMoveButtons===0){joyX=0;joyY=0}};
  btn.addEventListener('pointerdown',start);
  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>btn.addEventListener(ev,stop));
+ btn.addEventListener('contextmenu',e=>e.preventDefault());
 });
 const sprintBtn=document.querySelector('#sprint-btn'),actionBtn=document.querySelector('#action-e');
 sprintBtn.addEventListener('pointerdown',e=>{e.preventDefault();keys.ShiftLeft=true;sprintBtn.setPointerCapture(e.pointerId)});
