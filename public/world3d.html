@@ -317,13 +317,44 @@ function drawMiniMap(){
  for(const p of packages)if(!p.collected){mapCtx.fillStyle='#ffe36b';mapCtx.beginPath();mapCtx.arc(p.group.position.x*s,p.group.position.z*s,5,0,Math.PI*2);mapCtx.fill()}
  mapCtx.restore();mapCtx.fillStyle='#fff';mapCtx.beginPath();mapCtx.moveTo(cx,cy-11);mapCtx.lineTo(cx-7,cy+8);mapCtx.lineTo(cx+7,cy+8);mapCtx.closePath();mapCtx.fill();
 }
+// Ambient traffic and pedestrians bring the streets to life
+const ambientTraffic=[];
+function makeTrafficCar(color,x,z,speed){
+ const g=new THREE.Group();const paintMat=new THREE.MeshStandardMaterial({color,metalness:.35,roughness:.4});
+ const body=new THREE.Mesh(new THREE.BoxGeometry(1.9,.65,3.8),paintMat);body.position.y=.72;body.castShadow=true;g.add(body);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.55,.72,1.9),new THREE.MeshStandardMaterial({color:0x344b57,metalness:.2,roughness:.22}));cabin.position.set(0,1.35,-.18);g.add(cabin);
+ for(const wx of [-.98,.98])for(const wz of [-1.2,1.2]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.18,10),new THREE.MeshStandardMaterial({color:0x111315}));wheel.rotation.z=Math.PI/2;wheel.position.set(wx,.38,wz);g.add(wheel)}
+ for(const lx of [-.58,.58]){const lamp=new THREE.Mesh(new THREE.BoxGeometry(.28,.14,.05),new THREE.MeshBasicMaterial({color:0xffe6b4}));lamp.position.set(lx,.78,-1.94);g.add(lamp)}
+ g.position.set(x,0,z);scene.add(g);ambientTraffic.push({group:g,speed,zStart:z});return g;
+}
+makeTrafficCar(0x9a2930,-5.5,-95,8);
+makeTrafficCar(0x294b68,5.5,65,-6);
+makeTrafficCar(0xb5a16e,-5.5,130,7);
+const pedestrians=[];
+function makePedestrian(x,z,shirt,pants){
+ const g=new THREE.Group();
+ const skin=new THREE.MeshStandardMaterial({color:0xb98466,roughness:.9});
+ const top=new THREE.MeshStandardMaterial({color:shirt,roughness:.9});
+ const bottom=new THREE.MeshStandardMaterial({color:pants,roughness:.95});
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.48,3,7),top);torso.position.y=1.02;g.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),skin);head.position.y=1.58;g.add(head);
+ const armGeo=new THREE.CapsuleGeometry(.065,.35,3,6),legGeo=new THREE.CapsuleGeometry(.08,.38,3,6);
+ const a=new THREE.Mesh(armGeo,top),b=new THREE.Mesh(armGeo,top),l=new THREE.Mesh(legGeo,bottom),r=new THREE.Mesh(legGeo,bottom);
+ a.position.set(-.27,1.05,0);b.position.set(.27,1.05,0);l.position.set(-.1,.38,0);r.position.set(.1,.38,0);g.add(a,b,l,r);
+ g.position.set(x,0,z);scene.add(g);pedestrians.push({group:g,phase:Math.random()*6,legs:[l,r],arms:[a,b],originX:x,originZ:z});
+}
+makePedestrian(-14.6,-40,0x354e6d,0x282c33);makePedestrian(14.6,42,0x6d3d32,0x35383b);
+makePedestrian(-14.6,82,0x4c6347,0x252b34);makePedestrian(14.6,-78,0x8a7445,0x30323a);
 const clock=new THREE.Clock();let eWasDown=false,mobileActionQueued=false;
 function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.04);if((keys.KeyE||mobileActionQueued)&&!eWasDown){if(driving){driving=false;player.position.copy(car.position).add(new THREE.Vector3(2.2,0,0));hint.textContent='Je bent uitgestapt · druk E naast de auto om in te stappen'}else if(insideHQ&&player.position.distanceTo(hqExitPoint)<5){insideHQ=false;player.position.copy(hqOutsideDoor);yaw=0;hint.textContent='Je bent buiten bij de Mafia HQ'}else if(!insideHQ&&player.position.distanceTo(hqOutsideDoor)<6&&(missionDone||!packages.every(p=>p.collected))){insideHQ=true;player.position.set(220,0,220);yaw=Math.PI;hint.textContent='Welkom in de Mafia HQ · druk E bij de uitgang om naar buiten te gaan'}else if(!insideHQ&&!missionDone&&packages.some(p=>!p.collected&&player.position.distanceTo(p.group.position)<3.2)){const p=packages.find(p=>!p.collected&&player.position.distanceTo(p.group.position)<3.2);p.collected=true;p.group.visible=false;missionXP+=25;refreshMission();hint.textContent='Pakket opgehaald! Zoek de volgende gele markering.'}
 else if(!insideHQ&&!missionDone&&packages.every(p=>p.collected)&&player.position.distanceTo(hqOutsideDoor)<7){missionDone=true;missionCash+=250;missionXP+=100;refreshMission();hint.textContent='Missie geslaagd! Je ontvangt €250 en 100 XP.'}
 else if(!insideHQ&&places.some(p=>player.position.distanceTo(new THREE.Vector3(p.x,0,p.z))<10)){const p=places.find(p=>player.position.distanceTo(new THREE.Vector3(p.x,0,p.z))<10);hint.textContent=p.name+' · locatie ontdekt. Nieuwe opdrachten volgen.';missionXP+=5;refreshMission()}
 else if(!insideHQ&&player.position.distanceTo(car.position)<3.5){driving=true;player.position.copy(car.position);carSpeed=0;hint.textContent='Je rijdt nu · WASD sturen en rijden · E om uit te stappen'}}eWasDown=!!keys.KeyE;mobileActionQueued=false;
 const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));if(driving){const throttle=joyY+(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);const steer=joyX+(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);if(throttle>.08)carSpeed=Math.min(18,carSpeed+18*dt*throttle);else if(throttle<-.08)carSpeed=Math.max(-7,carSpeed+20*dt*throttle);else carSpeed*=Math.pow(.12,dt);if(Math.abs(carSpeed)>.2)car.rotation.y-=steer*1.35*dt*Math.sign(carSpeed);const dir=new THREE.Vector3(-Math.sin(car.rotation.y),0,-Math.cos(car.rotation.y));car.position.addScaledVector(dir,carSpeed*dt);car.position.x=THREE.MathUtils.clamp(car.position.x,-140,140);car.position.z=THREE.MathUtils.clamp(car.position.z,-140,140);wheels.forEach(w=>w.rotation.x+=carSpeed*dt*1.8);player.position.copy(car.position)}else{const speed=keys.ShiftLeft||keys.ShiftRight?10:5.2;let moveForward=joyY+(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);let moveSide=joyX+(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);const moveLength=Math.hypot(moveForward,moveSide);if(moveLength>1){moveForward/=moveLength;moveSide/=moveLength}player.position.addScaledVector(forward,moveForward*speed*dt);player.position.addScaledVector(right,moveSide*speed*dt);if(insideHQ){player.position.x=THREE.MathUtils.clamp(player.position.x,212,228);player.position.z=THREE.MathUtils.clamp(player.position.z,213,227)}else{player.position.x=THREE.MathUtils.clamp(player.position.x,-140,140);player.position.z=THREE.MathUtils.clamp(player.position.z,-140,140)}player.rotation.y=yaw;const walking=Math.min(1,moveLength);const swing=Math.sin(performance.now()*.012)*.48*walking;leftLeg.rotation.x=swing;rightLeg.rotation.x=-swing;leftArm.rotation.x=-swing*.65;rightArm.rotation.x=swing*.65}
- const target=(driving?car.position:player.position).clone().add(new THREE.Vector3(0,1.55,0));const viewYaw=driving?car.rotation.y:yaw;const cameraDistance=insideHQ?3.2:9;const offset=new THREE.Vector3(Math.sin(viewYaw)*cameraDistance,insideHQ?2.3+pitch*2:4+pitch*4,Math.cos(viewYaw)*cameraDistance);camera.position.lerp(target.clone().add(offset),1-Math.pow(.001,dt));camera.lookAt(target);document.querySelector('#coords').textContent=(insideHQ?'HQ · ':'')+'X: '+player.position.x.toFixed(0)+' · Z: '+player.position.z.toFixed(0);drawMiniMap();renderer.render(scene,camera)}
+ // Loop traffic safely along the avenue and animate pedestrian footsteps
+for(const v of ambientTraffic){v.group.position.z+=v.speed*dt;if(v.group.position.z>145)v.group.position.z=-145;if(v.group.position.z< -145)v.group.position.z=145}
+for(const p of pedestrians){p.phase+=dt*3;p.legs[0].rotation.x=Math.sin(p.phase)*.22;p.legs[1].rotation.x=-Math.sin(p.phase)*.22;p.arms[0].rotation.x=-Math.sin(p.phase)*.16;p.arms[1].rotation.x=Math.sin(p.phase)*.16}
+const target=(driving?car.position:player.position).clone().add(new THREE.Vector3(0,1.55,0));const viewYaw=driving?car.rotation.y:yaw;const cameraDistance=insideHQ?3.2:9;const offset=new THREE.Vector3(Math.sin(viewYaw)*cameraDistance,insideHQ?2.3+pitch*2:4+pitch*4,Math.cos(viewYaw)*cameraDistance);camera.position.lerp(target.clone().add(offset),1-Math.pow(.001,dt));camera.lookAt(target);document.querySelector('#coords').textContent=(insideHQ?'HQ · ':'')+'X: '+player.position.x.toFixed(0)+' · Z: '+player.position.z.toFixed(0);drawMiniMap();renderer.render(scene,camera)}
 tick();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script>
 </body></html>
