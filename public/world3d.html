@@ -52,6 +52,46 @@ const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshStand
 function box(w,h,d,x,y,z,color,rough=0.9){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,roughness:rough}));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
 function road(w,d,x,z){const r=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshStandardMaterial({color:0x252a2d,roughness:1}));r.rotation.x=-Math.PI/2;r.position.set(x,.005,z);r.receiveShadow=true;scene.add(r);for(let p=-d/2+5;p<d/2;p+=12){const line=new THREE.Mesh(new THREE.PlaneGeometry(.18,5),new THREE.MeshBasicMaterial({color:0xc9b879}));line.rotation.x=-Math.PI/2;line.position.set(x,.018,z+p);scene.add(line)}}
 road(22,300,0,0);road(300,18,0,0);
+// Detailed city streets: raised pavements, kerbs, crossings and parking bays
+const pavementMat=new THREE.MeshStandardMaterial({map:makeNoiseTexture('#99958a','55,52,45',4200),roughness:1});
+function pavement(w,d,x,z){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),pavementMat);m.rotation.x=-Math.PI/2;m.position.set(x,.035,z);m.receiveShadow=true;scene.add(m);return m}
+pavement(3.2,300,-13.1,0);pavement(3.2,300,13.1,0);
+pavement(300,3.2,0,-10.7);pavement(300,3.2,0,10.7);
+for(const side of [-1,1]){
+ const curb=new THREE.Mesh(new THREE.BoxGeometry(.22,.22,300),new THREE.MeshStandardMaterial({color:0xb8b4a9,roughness:1}));curb.position.set(side*11.45,.12,0);scene.add(curb);
+ const curb2=new THREE.Mesh(new THREE.BoxGeometry(300,.22,.22),new THREE.MeshStandardMaterial({color:0xb8b4a9,roughness:1}));curb2.position.set(0,.12,side*9.45);scene.add(curb2);
+}
+// Broken lane lines and edge markings
+for(let z=-142;z<145;z+=9){const dash=new THREE.Mesh(new THREE.PlaneGeometry(.14,4.2),new THREE.MeshBasicMaterial({color:0xe6d89b}));dash.rotation.x=-Math.PI/2;dash.position.set(0,.026,z);scene.add(dash)}
+for(const x of [-10.2,10.2]){const edge=new THREE.Mesh(new THREE.PlaneGeometry(.12,300),new THREE.MeshBasicMaterial({color:0xc9c5ad}));edge.rotation.x=-Math.PI/2;edge.position.set(x,.025,0);scene.add(edge)}
+// Zebra crossing at the central junction
+for(let i=-5;i<=5;i++){const stripe=new THREE.Mesh(new THREE.PlaneGeometry(1.05,5.5),new THREE.MeshBasicMaterial({color:0xe4e1d7}));stripe.rotation.x=-Math.PI/2;stripe.position.set(i*1.65,.04,13.4);scene.add(stripe)}
+// Manholes, drains and street furniture
+for(let z=-120;z<=120;z+=24){for(const side of [-1,1]){
+ const drain=new THREE.Mesh(new THREE.BoxGeometry(.65,.035,.28),new THREE.MeshStandardMaterial({color:0x343a3b,metalness:.45,roughness:.7}));drain.position.set(side*11.05,.055,z);scene.add(drain);
+ const bin=new THREE.Group();const body=new THREE.Mesh(new THREE.CylinderGeometry(.28,.32,.85,10),new THREE.MeshStandardMaterial({color:0x344c4b,roughness:.8}));body.position.y=.48;bin.add(body);const lid=new THREE.Mesh(new THREE.CylinderGeometry(.31,.31,.09,10),new THREE.MeshStandardMaterial({color:0x202c2c}));lid.position.y=.94;bin.add(lid);bin.position.set(side*15.3,0,z+5);scene.add(bin);
+}}
+// Benches along the pavements
+for(const z of [-82,-34,38,86])for(const side of [-1,1]){
+ const bench=new THREE.Group();const wood=new THREE.MeshStandardMaterial({color:0x76553a,roughness:.9});const metal=new THREE.MeshStandardMaterial({color:0x30383b,metalness:.35});
+ const seat=new THREE.Mesh(new THREE.BoxGeometry(1.8,.12,.48),wood);seat.position.y=.62;bench.add(seat);
+ const back=new THREE.Mesh(new THREE.BoxGeometry(1.8,.62,.12),wood);back.position.set(0,.98,-.19);bench.add(back);
+ for(const bx of [-.68,.68]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.12,.62,.42),metal);leg.position.set(bx,.31,0);bench.add(leg)}
+ bench.position.set(side*14.5,0,z);scene.add(bench);
+}
+// Parked cars with headlights, windows, bumpers and wheels
+function parkedCar(x,z,color,rot=0){
+ const g=new THREE.Group();const bodyMat=new THREE.MeshStandardMaterial({color,metalness:.42,roughness:.34});
+ const lower=new THREE.Mesh(new THREE.BoxGeometry(2.05,.62,4.15),bodyMat);lower.position.y=.72;lower.castShadow=true;g.add(lower);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.72,.82,2.1),new THREE.MeshStandardMaterial({color:0x344a57,metalness:.25,roughness:.22}));cabin.position.set(0,1.38,-.2);g.add(cabin);
+ const bumperMat=new THREE.MeshStandardMaterial({color:0x25292b,metalness:.3});
+ for(const zz of [-2.08,2.08]){const b=new THREE.Mesh(new THREE.BoxGeometry(1.9,.18,.16),bumperMat);b.position.set(0,.58,zz);g.add(b)}
+ for(const wx of [-1.04,1.04])for(const wz of [-1.35,1.35]){const wh=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.2,12),new THREE.MeshStandardMaterial({color:0x111315,roughness:1}));wh.rotation.z=Math.PI/2;wh.position.set(wx,.42,wz);g.add(wh)}
+ for(const lx of [-.67,.67]){const lamp=new THREE.Mesh(new THREE.BoxGeometry(.32,.16,.07),new THREE.MeshBasicMaterial({color:0xffe6b2}));lamp.position.set(lx,.8,-2.1);g.add(lamp)}
+ g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);return g;
+}
+parkedCar(-7.7,-36,0x6d2930);parkedCar(7.7,54,0x263e57);parkedCar(-7.7,104,0x777b78);parkedCar(7.7,-94,0x8a713d);
+
 const palette=[0x777d7e,0x8c8275,0x59666c,0x9b9589,0x686f75,0x80776d];
 for(let ix=-5;ix<=5;ix++)for(let iz=-5;iz<=5;iz++){
  if(Math.abs(ix)<2||Math.abs(iz)<2)continue;
