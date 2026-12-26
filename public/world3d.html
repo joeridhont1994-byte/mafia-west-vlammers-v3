@@ -16,10 +16,11 @@
 #look-zone{position:absolute;right:0;top:15%;bottom:18%;width:56%;pointer-events:auto;touch-action:none}
 #joy-base{position:absolute;left:25px;bottom:28px;width:142px;height:142px;border-radius:50%;background:#07111d88;border:2px solid #ffffff66;box-shadow:0 4px 18px #0008;pointer-events:auto;touch-action:none}
 #joy-stick{position:absolute;left:42px;top:42px;width:54px;height:54px;border-radius:50%;background:#e7b84bdd;border:2px solid #fff;box-shadow:0 3px 12px #0009;pointer-events:none}
+#move-pad{position:absolute;left:18px;bottom:22px;width:174px;height:174px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:4px;pointer-events:auto;touch-action:none}#move-pad button{border:1px solid #ffffff88;border-radius:14px;background:#07111ddd;color:#fff;font-size:26px;font-weight:bold;box-shadow:0 3px 12px #0009;touch-action:none}#move-pad button:active{background:#a87922}#move-pad .up{grid-column:2;grid-row:1}#move-pad .left{grid-column:1;grid-row:2}#move-pad .right{grid-column:3;grid-row:2}#move-pad .down{grid-column:2;grid-row:3}
 #mobile-actions{position:absolute;right:20px;bottom:28px;display:flex;flex-direction:column;gap:12px;align-items:center;pointer-events:auto}
 #mobile-actions button{width:62px;height:62px;border:1px solid #ffffff88;border-radius:50%;background:#07111ddd;color:white;font-size:20px;font-weight:bold;touch-action:none;box-shadow:0 3px 12px #0009}
 #mobile-actions button#action-e{background:#a87922e8;border-color:#ffe0a0}
-@media(max-width:800px){#hud{padding:12px;padding-top:max(12px,env(safe-area-inset-top))}.brand{font-size:15px;letter-spacing:1px;max-width:58vw;white-space:nowrap;overflow:hidden}.chip{font-size:10px;padding:7px 9px}#hud>div:first-child{max-width:62vw}#mission-hud{display:block;max-width:58vw;line-height:1.35;margin-top:7px}#stats-hud{display:inline-block;max-width:58vw}#minimap{width:104px;height:104px;right:10px;top:max(12px,env(safe-area-inset-top));border-width:2px}#hint{position:absolute;top:31%;left:50%;transform:translateX(-50%);font-size:10px;line-height:1.35;width:68vw;max-width:68vw;padding:8px 10px}#status{position:absolute;left:16px;bottom:190px;max-width:42vw}#status .chip:not(#coords){display:none}#coords{font-size:10px}#joy-base{width:122px;height:122px;left:18px;bottom:22px}#joy-stick{left:34px;top:34px;width:50px;height:50px}#mobile-actions{right:16px;bottom:24px}#mobile-actions button{width:58px;height:58px}}
+@media(max-width:800px){#hud{padding:12px;padding-top:max(12px,env(safe-area-inset-top))}.brand{font-size:15px;letter-spacing:1px;max-width:58vw;white-space:nowrap;overflow:hidden}.chip{font-size:10px;padding:7px 9px}#hud>div:first-child{max-width:62vw}#mission-hud{display:block;max-width:58vw;line-height:1.35;margin-top:7px}#stats-hud{display:inline-block;max-width:58vw}#minimap{width:104px;height:104px;right:10px;top:max(12px,env(safe-area-inset-top));border-width:2px}#hint{position:absolute;top:31%;left:50%;transform:translateX(-50%);font-size:10px;line-height:1.35;width:68vw;max-width:68vw;padding:8px 10px}#status{position:absolute;left:16px;bottom:190px;max-width:42vw}#status .chip:not(#coords){display:none}#coords{font-size:10px}#joy-base{display:none}#move-pad{width:150px;height:150px;left:14px;bottom:16px}#move-pad button{font-size:24px}#mobile-actions{right:16px;bottom:24px}#mobile-actions button{width:58px;height:58px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js"}}</script>
 </head>
@@ -32,7 +33,7 @@
 </div>
 <div id="mobile-controls">
  <div id="look-zone" aria-label="Veeg hier om rond te kijken"></div>
- <div id="joy-base"><div id="joy-stick"></div></div>
+ <div id="joy-base"><div id="joy-stick"></div></div><div id="move-pad"><button class="up" data-x="0" data-y="1">▲</button><button class="left" data-x="-1" data-y="0">◀</button><button class="right" data-x="1" data-y="0">▶</button><button class="down" data-x="0" data-y="-1">▼</button></div>
  <div id="mobile-actions"><button id="sprint-btn">⚡</button><button id="action-e">E</button></div>
 </div>
 <script type="module">
@@ -241,6 +242,14 @@ joyBase.addEventListener('pointermove',e=>{if(e.pointerId===joyPointer){e.preven
 lookZone.addEventListener('pointerdown',e=>{e.preventDefault();lookPointer=e.pointerId;lastLookX=e.clientX;lastLookY=e.clientY;lookZone.setPointerCapture(e.pointerId)});
 lookZone.addEventListener('pointermove',e=>{if(e.pointerId!==lookPointer)return;e.preventDefault();yaw-=(e.clientX-lastLookX)*.006;pitch=Math.max(-.55,Math.min(.55,pitch-(e.clientY-lastLookY)*.004));lastLookX=e.clientX;lastLookY=e.clientY});
 ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>lookZone.addEventListener(ev,e=>{if(e.pointerId===lookPointer)lookPointer=null}));
+// Reliable hold-to-move buttons for touchscreens (works even if joystick gestures fail)
+const movePad=document.querySelector('#move-pad');
+movePad.querySelectorAll('button').forEach(btn=>{
+ const start=e=>{e.preventDefault();joyX=Number(btn.dataset.x);joyY=Number(btn.dataset.y);btn.setPointerCapture?.(e.pointerId)};
+ const stop=e=>{if(e)e.preventDefault();joyX=0;joyY=0};
+ btn.addEventListener('pointerdown',start);
+ ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>btn.addEventListener(ev,stop));
+});
 const sprintBtn=document.querySelector('#sprint-btn'),actionBtn=document.querySelector('#action-e');
 sprintBtn.addEventListener('pointerdown',e=>{e.preventDefault();keys.ShiftLeft=true;sprintBtn.setPointerCapture(e.pointerId)});
 ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>sprintBtn.addEventListener(ev,()=>keys.ShiftLeft=false));
